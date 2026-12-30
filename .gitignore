@@ -1,0 +1,14 @@
+node_modules/
+modules-data/
+.env
+.env.*
+*.log
+*.zip
+*.sqlite*
+*.db
+*.db-*
+.DS_Store
+Thumbs.db
+
+dist/
+__pycache__/

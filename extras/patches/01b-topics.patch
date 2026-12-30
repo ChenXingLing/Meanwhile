@@ -1,0 +1,11 @@
+--- a/src/purpose/module.js
++++ b/src/purpose/module.js
+@@ -517,7 +517,7 @@
+       now, config, mode: 'auto', // 模型直接输出那句话（Aurabot 没有 QQ 发送工具）
+       ownerUin: friend || cfg.ownerQQ,
+       ownerName: name,
+-      contextBlocks: [],
++      contextBlocks: friend || selected?.kind === 'memory-follow-up' ? [] : [use?.('meanwhile')?.purposeLife?.()],
+       materials: ctx.materials.items,
+       candidates: ctx.candidates,
+       selected,

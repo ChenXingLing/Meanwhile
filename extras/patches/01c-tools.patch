@@ -1,0 +1,63 @@
+--- a/src/host.js
++++ b/src/host.js
+@@ -570,6 +570,7 @@
+       // 人格和规则的最终渲染值由 variable 在当前回合记录，发送时不重新生成。
+       secrets: () => [],
+       deniedTools: () => bridge?.deniedTools() || [],
++      toolPolicy: (policy, info) => mods.filterSync('tool/policy', policy, info),
+       groupDecide: (decision, info) => mods.filter('group/decide', decision, info),
+       prompt: (content, info) => mods.filter('prompt', content, info),
+       items: (items, info) => mods.filter('reply/items', items, info),
+--- a/src/chat/hub.js
++++ b/src/chat/hub.js
+@@ -1238,13 +1238,34 @@
+   function mount(agent, chat, level) {
+     assertActive()
+     const sid = sessionKey(agent.session?.id ?? agent.id)
+-    const tools = level !== 'chat' && typeof buildTools === 'function' ? buildTools({ chat, level, sessionId: sid }) : []
++    const rawTools = level !== 'chat' && typeof buildTools === 'function' ? buildTools({ chat, level, sessionId: sid }) : []
+     const denied = (() => { try { return hooks?.deniedTools?.() || [] } catch (error) { return [] } })()
++    // 工具名单扩展点：模块可以按名单裁掉 buildTools 给的（AuraBot 内置/扩展模块）工具，
++    // 并给 DSH 继承来的工具加 allow/deny 遮罩。只影响本会话，不动全局注册表。
++    let toolPolicy = { allowOwn: null, denyOwn: [], allowInherited: null, denyInherited: [] }
++    try {
++      if (typeof hooks?.toolPolicy === 'function') {
++        const r = hooks.toolPolicy(toolPolicy, { chat, level, sessionId: sid })
++        if (r && typeof r === 'object') toolPolicy = r
++      }
++    } catch (error) { log.debug('工具名单策略执行失败：', error.message) }
++    const allowOwn = Array.isArray(toolPolicy?.allowOwn) && toolPolicy.allowOwn.length ? new Set(toolPolicy.allowOwn) : null
++    const denyOwn = new Set(Array.isArray(toolPolicy?.denyOwn) ? toolPolicy.denyOwn : [])
++    const tools = rawTools.filter((t) => (!allowOwn || allowOwn.has(t.name)) && !denyOwn.has(t.name))
++    let inheritedNames = null
++    try {
++      const n = typeof agent.ctx?.tools?.names === 'function' ? agent.ctx.tools.names(agent) : null
++      inheritedNames = n && n.restrictable ? [...n.restrictable].sort() : null
++    } catch (error) { log.debug('读取继承工具名单失败：', error.message) }
++    const allowInheritedWanted = Array.isArray(toolPolicy?.allowInherited) && toolPolicy.allowInherited.length ? new Set(toolPolicy.allowInherited) : null
++    const allowInherited = allowInheritedWanted && inheritedNames ? inheritedNames.filter((n) => allowInheritedWanted.has(n)) : null
++    const denyInherited = [...new Set((Array.isArray(toolPolicy?.denyInherited) ? toolPolicy.denyInherited : []).filter((n) => typeof n === 'string' && n))].sort()
+     // 模块（重）启动代际也进 key：热重载后工具名通常不变，但工具对象是旧实例的闭包（issue #73），
+     // 只比名字会一直 return，会话里永远用旧实现/旧状态；带上代际就整套重挂。
+     let gen = 0
+     try { gen = typeof toolsGeneration === 'function' ? Number(toolsGeneration()) || 0 : 0 } catch (error) { gen = 0 }
+-    const toolsKey = tools.map((t) => t.name).sort().join(',') + '|' + denied.join(',') + '|gen:' + gen
++    const policyKey = (allowInherited === null ? 'a:*' : 'a:' + allowInherited.join(',')) + '|d:' + denyInherited.join(',')
++    const toolsKey = tools.map((t) => t.name).sort().join(',') + '|' + denied.join(',') + '|gen:' + gen + '|' + policyKey
+     const prev = mounted.get(sid)
+     // 工具清单变了（比如面板里开了生图）就整套重挂；同一个 agent 且没变就别动（改工具会让前缀缓存失效）
+     if (prev && prev.agent === agent && prev.chatId === chat.chatId && prev.toolsKey === toolsKey) return
+@@ -1253,6 +1274,13 @@
+     // 联动工具是给 DSH 其他会话用的，她自己的 QQ 会话里不该有（陌生人的会话更不行）
+     if (denied.length) {
+       try { offs.push(agent.ctx.tools.restrict({ deny: denied })) } catch (error) { log.debug('屏蔽联动工具：', error.message) }
++    }
++    // 名单策略：白名单把继承工具收到 allow 交集；黑名单始终可以 deny（restrict 接受任意名字）。
++    if (allowInherited !== null || denyInherited.length) {
++      const filter = {}
++      if (allowInherited !== null) filter.allow = allowInherited
++      if (denyInherited.length) filter.deny = denyInherited
++      try { offs.push(agent.ctx.tools.restrict(filter)) } catch (error) { log.debug('工具名单限制继承工具失败：', error.message) }
+     }
+     {
+       for (const tool of tools) {

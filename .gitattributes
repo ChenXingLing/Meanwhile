@@ -1,0 +1,8 @@
+* text=auto
+*.patch text eol=lf
+*.inc text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+
+*.cjs text eol=lf
+*.py text eol=lf

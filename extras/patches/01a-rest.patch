@@ -1,0 +1,28 @@
+--- a/src/modules/autotelic/index.js
++++ b/src/modules/autotelic/index.js
+@@ -512,6 +512,7 @@
+         chatCollector.collect() // 聊天流水 → 观察
+         emotionBridge.collect() // 情绪波动 → 观察（情绪也是经历）
+         getBook().heartbeat('等待下一拍')
++        if (api.use?.('meanwhile')?.resting?.()) return
+         if (igniteQueuedAt && Date.now() - igniteQueuedAt > 1000) {
+           igniteQueuedAt = 0
+           await schedule.ignite('沉淀完成').catch(() => {})
+@@ -548,6 +549,7 @@
+     const clip = (s, n) => { const t = String(s || ''); return t.length > n ? t.slice(0, n) + '…' : t }
+     /** 安静时段判定（v5 口径：醒着窗口的补集）。 */
+     const quietNow = () => {
++      if (api.use?.('meanwhile')?.resting?.()) return true
+       const cfg = scheduleConfig(settings())
+       const q = quietOf(cfg)
+       return inQuietHours(Date.now(), { quietStart: q.quietStart, quietEnd: q.quietEnd })
+--- a/src/purpose/module.js
++++ b/src/purpose/module.js
+@@ -1101,6 +1101,7 @@
+ 
+   /** 到点就跑一轮，跑了返回 true。 */
+   async function tickOne(cfg, config, friend = '') {
++    if (use?.('meanwhile')?.pauseNative?.(friend)) return false
+     const now = Date.now()
+     const state = loadState(config, now, friend)
+     if (!friend && await maybeNudge(cfg, config, state, now)) return true

@@ -1,0 +1,51 @@
+--- a/src/core/config.js
++++ b/src/core/config.js
+@@ -356,7 +356,7 @@
+   //   enabled：正则剥离，默认开——纯字符串处理，零延迟零成本，必须默认生效；
+   //   modelFallback：正则剥完仍像有标签残渣时，再问一次模型兜底改写（要花 token 与延迟，默认关）；
+   //   modelMaxChars / modelTimeoutMs：兜底的文本长度上限与单次超时；超时或失败一律退回正则结果。
+-  chat: { seedHistory: false, seedHistoryCount: 20, everyStep: false, rescueFromThinking: false, turnTimeoutMinutes: 30, thinkingGuard: { enabled: true }, replyMarker: { enabled: false }, acpSanitize: { enabled: true, modelFallback: false, modelMaxChars: 800, modelTimeoutMs: 4000 } },
++  chat: { seedHistory: false, seedHistoryCount: 20, everyStep: false, bubbleGapScale: 5, rescueFromThinking: false, turnTimeoutMinutes: 30, thinkingGuard: { enabled: true }, replyMarker: { enabled: false }, acpSanitize: { enabled: true, modelFallback: false, modelMaxChars: 800, modelTimeoutMs: 4000 } },
+   // 原话档案独立于摘要记忆；默认关闭，由使用者明确开启并管理保留期限。
+   conversationContext: { enabled: false },
+   memory: {
+@@ -882,6 +882,11 @@
+   c.chat.dupSimilarity = dupRaw === undefined || dupRaw === null || dupRaw === ''
+     ? 0.45
+     : (Number.isFinite(Number(dupRaw)) ? Math.min(1, Math.max(0, Number(dupRaw))) : 0.45)
++  // 气泡发送间隔倍率：1 = 保持原来的按字数 + 心情估算；限制在 0.5–5 倍，避免手改配置把间隔拉到不可用。
++  const gapRaw = c.chat.bubbleGapScale
++  c.chat.bubbleGapScale = gapRaw === undefined || gapRaw === null || gapRaw === ''
++    ? 5
++    : num(gapRaw, 5, 0.5, 5)
+   c.chat.rescueFromThinking = bool(c.chat.rescueFromThinking, false)
+   c.chat.thinkingGuard = { enabled: bool(c.chat.thinkingGuard?.enabled, true) }
+   c.chat.replyMarker = { enabled: bool(c.chat.replyMarker?.enabled, false) }
+--- a/client/client.js
++++ b/client/client.js
+@@ -2995,12 +2995,13 @@
+           h(Row, { key: 'a', label: '群冷清时不插话', hint: '最近几分钟内消息少于这个数就不插' }, f.num('group.minRecentMessages', { min: 0 }), h('span', { className: 'ab-muted' }, '条 / '), f.num('group.activeWindowSec', { min: 30 }), h('span', { className: 'ab-muted' }, '秒')),
+         ]),
+ 
+-        // 折叠 C：合并与发送明细（7 项）
++        // 折叠 C：合并与发送明细（8 项）
+         more('合并与发送明细', [
+           h(Row, { key: 'w', label: '对方停顿多久算说完' }, f.range('merge.waitSec', 0.5, 10, 0.5, (v) => v + ' 秒')),
+           h(Row, { key: 'mx', label: '最多等多久', hint: '对方一直在发也最多等这么久' }, f.range('merge.maxSec', 2, 30, 1, (v) => v + ' 秒')),
+           h(Row, { key: 'gw', label: '群里停顿多久算一段', hint: '群里大家你一句我一句，多等一会儿把一段话攒齐再回；ta回上一段的时候，新消息也会先攒着' }, f.range('merge.groupWaitSec', 1, 20, 1, (v) => v + ' 秒')),
+           h(Row, { key: 'gm', label: '群里最多等多久' }, f.range('merge.groupMaxSec', 3, 60, 1, (v) => v + ' 秒')),
++          h(Row, { key: 'bg', label: '气泡发送间隔', hint: '同一条回复拆成多条气泡时，在原等待（按字数和心情估算）上再乘这个倍率。默认 5 倍，1 倍保持原样；不影响“对方停顿多久算说完”' }, f.range('chat.bubbleGapScale', 0.5, 5, 0.1, (v) => v + ' 倍')),
+           h(Row, { key: 'fh', label: '早先的也补展开', hint: '开着「合并转发」后，这条再打开：轮到她要回话时，把这一段里还没展开过的转发（最多 3 条）补上。每条只拉一次' }, f.sw('forward.expandHistory')),
+           h(Row, { key: 'sh', label: '新会话先补看聊天记录', hint: '会话第一次开口时先读最近几条，接得上话。默认关' }, f.sw('chat.seedHistory')),
+           h(Row, { key: 'rt', label: '话写在思考里也捞出来', hint: '她偶尔把要说的话全写在思考里，正文是空的，这一轮就什么都发不出去。打开后从思考里找她自己定稿的那段，找不到就不发。默认关' }, f.sw('chat.rescueFromThinking')),
+--- a/src/chat/hub.js
++++ b/src/chat/hub.js
+@@ -2136,7 +2164,7 @@
+           if ((it.kind === 'text' || it.kind === 'voice') && String(it.value || '').trim()) sentTexts.push(it.value)
+           sentItems.push(it)
+         }
+-        if (i < items.length - 1 && !opts.simulate) await pause(bubbleDelay(items[i + 1].kind === 'text' ? items[i + 1].value : '') * mood().delay)
++        if (i < items.length - 1 && !opts.simulate) await pause(bubbleDelay(items[i + 1].kind === 'text' ? items[i + 1].value : '') * mood().delay * (cfg.chat?.bubbleGapScale ?? 5))
+       }
+     })
+     if (disposed) return
