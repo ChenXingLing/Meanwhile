@@ -1,0 +1,8 @@
+{
+  "chain": {"name":"主人追问 → 群聊 → 白名单 → 人格切换", "turns":["owner","owner","group","friend"]},
+  "week": {"name":"连续七天 · 每日限额和日记去重","days":7},
+  "offline": {"name":"离线七天重启 · 不补发","days":7},
+  "interrupt": {"name":"创作响应前退出 · 重启重试"},
+  "recover": {"name":"错误格式后再次创作"},
+  "wake": {"name":"小睡到期 · 生理引擎恢复"}
+}

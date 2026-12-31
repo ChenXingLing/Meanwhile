@@ -21,11 +21,14 @@ function load(dir){
   }
   return {profile,sha256,cases}
 }
+if(process.argv[4]==='--visual'){(await import('./report.mjs')).sideBySide(before,after);process.exit(0)}
 const a=load(before),b=load(after)
 assert.equal(a.sha256,b.sha256)
 assert.deepEqual(a.profile.patches,b.profile.patches)
 assert.equal(a.profile.aura,'1.3.4')
 assert.equal(b.profile.aura,'1.3.5')
+const {sideBySide}=await import('./report.mjs')
+sideBySide(before,after)
 const differences={}
 for(const [id,left] of Object.entries(a.cases)){
   const right=b.cases[id]

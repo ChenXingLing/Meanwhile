@@ -1,7 +1,7 @@
 {
   "activities": {"tieba":"刷贴吧","zhihu":"刷知乎","xhs":"刷小红书","paint":"画画","novel":"写小说","snack":"吃点零食","rest":"放空休息","wiki":"翻翻百科","review":"回顾自己的作品","spaceReview":"回看自己的空间","reread":"回看旧日记","reflect":"胡思乱想"},
   "nodes": [
-    {"id":"life","group":"自主生活","name":"选乐子","source":"lib/activities.mjs","summary":"结合空闲时间、兴趣、额度和间隔安排活动，聊天优先。"},
+    {"id":"life","group":"自主生活","name":"选乐子","source":"lib/activities.mjs","summary":"按空闲时间、额度和间隔筛选活动。自主选择看上次活动时间，不展示兴趣分；兴趣权重保留在内部和面板。"},
     {"id":"body","group":"自主生活","name":"身体与作息","source":"lib/body/engine.mjs","summary":"角色设为男性时暂停生理周期。饥饿、精力和作息共同影响选择。睡眠、暂离和恢复积压期间暂停常规活动。睡眠和暂离时默认在授权私聊提示主动搭话只回 [沉默]。"},
     {"id":"record","group":"自主生活","name":"完成记录","source":"index.mjs","summary":"区分排队、失败和完成。画画先预约，完成后才结算次数。"},
     {"id":"mood","group":"自主生活","name":"心情与精力","source":"lib/native.mjs","summary":"按活动调整精力与宿主心情。心情变化受冷却和每日额度限制。"},
@@ -21,7 +21,7 @@
     {"id":"diary","group":"记忆与关系","name":"私人日记","source":"lib/journal.mjs","summary":"正式就寝前写一次，可记流水账或聚焦一件事。小睡不触发。"},
     {"id":"review","group":"记忆与关系","name":"回看旧日记","source":"index.mjs","summary":"随机重读一篇，记录此刻感受。分享时只取允许公开的感受。"},
     {"id":"bond","group":"记忆与关系","name":"关系发展","source":"lib/bond/relationship.mjs","summary":"根据互动调整关系，考虑体感干扰，按阶段开放关系建议。"},
-    {"id":"recall","group":"记忆与关系","name":"查阅近况","source":"lib/life-recall.mjs","summary":"按权限查已完成的活动、作品或阅读记录，外部会话另验来源。"},
+    {"id":"recall","group":"记忆与关系","name":"查阅近况","source":"lib/life-recall.mjs","summary":"用 life_recall 查已完成的活动、作品或阅读记录，按权限核对小说原句。joy_list 只列候选活动。"},
     {"id":"chat","group":"交流与分享","name":"QQ 聊天","source":"lib/scene.mjs","summary":"区分主人、白名单私聊和群聊，结合实际对话提供交流素材。"},
     {"id":"scene","group":"交流与分享","name":"场景权限","source":"lib/scene.mjs","summary":"按会话类型、级别与设置选择工具和使用规则。「在群里」单独控制，仅注入群聊。"},
     {"id":"share","group":"交流与分享","name":"分享近况","source":"lib/sharing.mjs","summary":"在获准的渠道分享活动感受或创作动态，聊天不发送整篇小说。"},
@@ -33,7 +33,7 @@
     {"id":"runtime","group":"管理与宿主","name":"运行调度","source":"lib/runtime.mjs","summary":"结合运行状态、后台任务和资源限制决定何时执行。"},
     {"id":"debug","group":"管理与宿主","name":"会话检查","source":"lib/debug-session.mjs","summary":"查看请求和可用的实际工具表。插件预览不能证明宿主最终放行。"},
     {"id":"audit","group":"管理与宿主","name":"提示词审计","source":"lib/ai-audit.mjs","summary":"在轻量自检之外按需运行模型审计，标注冲突烈度与检查范围。"},
-    {"id":"usage","group":"管理与宿主","name":"用量统计","source":"lib/usage.mjs","summary":"统计插件独立调用，无法替代宿主或服务商账单。"},
+    {"id":"usage","group":"管理与宿主","name":"用量统计","source":"lib/usage.mjs","summary":"统计插件独立调用，按宿主账本时间、模型与缓存用量估算 DeepSeek 峰谷费用。"},
     {"id":"voice","group":"管理与宿主","name":"Breeze 语音","source":"lib/breeze.mjs","summary":"启用后处理语音合成。动态语气需要宿主解析支持。"},
     {"id":"patch","group":"管理与宿主","name":"可选宿主补丁","source":"lib/native.mjs","summary":"市场版不附带。目的引擎调用前避让、继承工具过滤接口和动态语气需要对应补丁。"}
   ],

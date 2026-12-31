@@ -239,7 +239,11 @@ assert.equal(plugin.st().history.at(-1).via,'panel')
   hub.lastTextOf=()=> '机器人，你今天干了什么呀？'
   assert.match(api.inject(where),/今天已完成/)
   const tools=build(where)
-  assert.match((await tools.find(t=>t.name==='joy_list').execute()).message,/今天已完成.*\n现在想干的/)
+  const candidates=(await tools.find(t=>t.name==='joy_list').execute()).message
+  assert.match(candidates,/^现在想干的/)
+  assert.doesNotMatch(candidates,/已完成|兴趣/)
+  hub.lastTextOf=()=> '今天做了什么？请查最近的活动'
+  assert.match(api.inject(where),/今天已完成/)
   const lookup=tools.find(t=>t.name==='life_recall')
   hub.lastTextOf=()=> '再说细一点'
   const raw={url:'https://tieba.baidu.com/p/123456',title:'航海日记',body:'风'.repeat(1800)+'尾声'}

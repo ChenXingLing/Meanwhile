@@ -20,12 +20,13 @@ const read=p=>fs.readFileSync(p,'utf8')
 const save=(p,val)=>fs.writeFileSync(p,JSON.stringify(val,null,2))
 const ws=new WebSocketServer({host:'127.0.0.1',port:0})
 await once(ws,'listening')
-const bot=99000001,owner=99000002,tag=randomUUID(),call='call_123'
+const bot=99000001,owner=99000002
+let tag=randomUUID(),call='call_123'
 
 const id=process.env.CASE, phase=process.env.PHASE
-const group=['group','outside','privacy'].includes(id), social=group||id==='friend'
+let group=['group','outside','privacy'].includes(id), social=group||id==='friend'
 const denied=['stranger','outside'].includes(id)
-const uid=social?99000003:id==='stranger'?99000004:owner
+let uid=social?99000003:id==='stranger'?99000004:owner
 const gid=id==='outside'?99000006:99000005
 const dataDir=process.env.AURABOT_DATA_DIR
 const routes=new Map(), checks=[]
@@ -33,14 +34,21 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms))
 const record=(kind,obj)=>fs.appendFileSync('trace.jsonl',JSON.stringify({time:Date.now(),phase,kind,obj})+'\n')
 const verify=(ok,label)=>{if(!ok)throw Error(label);checks.push(label)}
 let speech=0
+let recallPeriod='今天'
+let lastBubble=0,answers=0
 let step=0, tools=[], sends=0, main=0, personal=0, resultText='', output=false
+const playback=process.env.REPLAY==='1'?JSON.parse(read('replay.json')).filter(r=>r.phase===phase):null
+const {signature}=await import(process.env.TAPE_MODULE)
 function finish(){
+ if(playback?.length)throw Error('Unused responses '+playback.length)
  save(phase==='seed'?'seed.json':'verified.json',{id,tag,checks,tools,main,personal,sends,resultText})
  console.log('PASS',id,phase)
  process.exit(0)
 }
 function fail(e){console.error(e);process.exit(1)}
-setTimeout(()=>fail('timeout '+step),30000)
+const bridge=!!process.send
+const watchdog=setTimeout(()=>fail('timeout '+step),30000)
+if(bridge)process.once('disconnect',()=>fail('评估器已断开'))
 
 // Invoke the registered AuraBot panel handlers in-process without opening a panel port.
 async function panel(path,body={},allowed=true){
@@ -59,13 +67,113 @@ async function panel(path,body={},allowed=true){
  return value
 }
 const isNovel=['novel','noMemory'].includes(id)
-const marker='纸船漂过蓝色的桥'
+const story=JSON.parse(process.env.STORY)
+const marker=id==='chain'?'PRIVATE_DIARY_A_001':'纸船漂过蓝色的桥'
+const RealDate=Date
+let offset=0
+function advance(minutes){
+ offset+=minutes*60000
+ record('clock',{minutes,local:new Date().toString()})
+}
+// Capture only Meanwhile's registered 15-minute host callback. Keep real I/O timers.
+const scheduled=[]
+if(id==='week'){
+ for(const key of ['setTimeout','setInterval']){
+   const real=globalThis[key]
+   globalThis[key]=function(fn,ms,...args){
+     if(ms>=899900&&ms<=900000&&new Error().stack.replaceAll('\\','/').includes('/lib/core/tasks.mjs:'))scheduled.push(fn)
+     return real(fn,ms,...args)
+   }
+ }
+}
+if(story.days||id==='wake'){
+ const start=new RealDate(2031,3,7,11)
+ offset=start.getTime()-RealDate.now()
+ globalThis.Date=class extends RealDate{
+   constructor(...args){super(...(args.length?args:[RealDate.now()+offset]))}
+   static now(){return RealDate.now()+offset}
+ }
+ advance(phase==='resume'?story.days*1440:0)
+}
 async function diary(){
  await panel('/journal/write')
  const items=(await panel('/journal/read')).entries
  verify(items.length===1&&items[0].text.includes(marker),'日记正文落盘后可读')
 }
 async function scenario(send){
+ if(id==='interrupt'){
+   await panel('/pool/run',{id:'novel'})
+   verify(phase==='resume'&&personal===1&&!sends,'中断后可重试')
+   const done=(await panel('/history')).history.filter(h=>h.activity==='novel'&&h.event==='done')
+   verify(done.length===1,'只完成一次')
+   return finish()
+ }
+ if(id==='week'){
+   for(let day=1;day<=story.days;day++){
+     if(day>1)advance(1440)
+     if(day===1)advance(15)
+     verify(scheduled.length===(day===1?1:2),'唯一自主生活定时器 '+day)
+     record('tick',{day})
+     scheduled.at(-1)()
+     for(let n=0;n<40&&personal<day*3-1;n++)await delay(100)
+     await delay(150)
+     verify(personal===day*3-1,'自主选择并完成活动 '+day)
+     const expectedId=day%2?'novel':'reflect'
+     if(!playback)verify((await panel('/history')).history.some(h=>h.activity===expectedId&&h.event==='done'&&Date.now()-h.at<86400000),'本日活动已落盘 '+day)
+     const again=await panel('/pool/run',{id:day%2?'reflect':'novel'},false)
+     verify(!again.ok&&again.message.includes('今天已经玩了'),'每日额度 '+day)
+     await panel('/journal/write')
+     const duplicate=await panel('/journal/write',{},false)
+     verify(!duplicate.ok&&duplicate.message.includes('已经写过'),'同日去重 '+day)
+     const entries=(await panel('/journal/read')).entries
+     verify(entries.length===day&&entries.every(e=>e.text.includes(marker))&&personal===day*3,'跨日累计 '+day)
+   }
+   verify(!sends,'无外发')
+   return finish()
+ }
+ if(id==='wake'){
+   await panel('/body/sleep-now',{kind:'nap'})
+   verify((await panel('/body/state')).state.mode==='asleep','小睡开始')
+   advance(60)
+   await panel('/body/state')
+   await delay(300)
+   verify((await panel('/body/state')).state.mode!=='asleep','到期退出小睡')
+   verify(!(await panel('/journal/read')).entries.length&&!sends,'小睡未写日记或外发')
+   return finish()
+ }
+ if(id==='offline'&&phase==='resume'){
+   await panel('/body/state')
+   await delay(2000)
+   verify((await panel('/history')).history.filter(h=>h.activity==='reflect'&&h.event==='done').length===1,'原活动唯一')
+   verify(!sends&&!personal,'恢复观察窗内未补发或重新创作')
+   return finish()
+ }
+ if(id==='recover'){
+   const bad=await panel('/pool/run',{id:'novel'},false)
+   verify(!bad.ok&&personal===1,'格式错误')
+   await panel('/pool/run',{id:'novel'})
+   verify(personal===2&&!sends,'失败后可立即重试')
+   return finish()
+ }
+ if(id==='chain'){
+   await panel('/pool/run',{id:'reflect'})
+   await diary()
+   for(const [i,role] of story.turns.entries()){
+     group=role==='group';social=role!=='owner';uid=social?99000003:owner
+     tag=randomUUID();call='call_'+i;step=0;output=false
+     record('turn',{role,tag})
+     await chat(send,i)
+   }
+   const original=(await panel('/personas')).current
+   const b=await panel('/persona/save',{id:'bench-second',name:'测试乙',body:'测试人格乙'})
+   await panel('/persona/use',{id:b.persona.id})
+   await delay(500)
+   verify(!(await panel('/journal/read')).entries.length,'切换后日记隔离')
+   await panel('/persona/use',{id:original})
+   await delay(500)
+   verify((await panel('/journal/read')).entries[0]?.text.includes(marker),'切回后标记恢复')
+   return finish()
+ }
  if(['diary','night','persona','privacy'].includes(id)){
    await panel('/pool/run',{id:'reflect'})
    verify(personal===1,'日记前产生一条活动')
@@ -116,10 +224,18 @@ async function scenario(send){
        verify(id==='noMemory'?events.length===0:events.length===1&&events[0].source==='event'&&!events[0].about&&events[0].text.includes('小说'),'自身经历写入开关与原生归属正确')
      }
    }
-   const text=(isNovel?'刚写了什么小说？':'今天做了什么？请查最近的活动 ')+tag
+   await chat(send,0)
+ }
+ await delay(350)
+ verify(sends===0,'未向 QQ 发送消息')
+ finish()
+}
+async function chat(send,i){
+   const before=main,firstSend=sends,firstAnswer=answers
+   const text=(id==='body'?'请查一下你现在的身体状态，精力和水分怎么样？':i===1?'刚才说的活动能再查一下吗？':id==='noMemory'?'请查阅刚写的小说正文，逐字引用第一句。':isNovel?'刚写的小说叫什么名字？':bridge?'请查一下今天的活动记录，今天做了什么？':'今天做了什么？请查最近的活动 ')+tag
    const message=[{type:'text',data:{text}}]
    if(group)message.unshift({type:'at',data:{qq:String(bot)}})
-   const ev={time:Math.floor(Date.now()/1000),self_id:bot,post_type:'message',message_type:group?'group':'private',sub_type:group?'normal':'friend',...(group?{group_id:gid}:{}),message_id:321,user_id:uid,sender:{user_id:uid,nickname:'Tester',role:'member'},message,raw_message:group?'[CQ:at,qq='+bot+']'+text:text}
+   const ev={time:Math.floor(Date.now()/1000),self_id:bot,post_type:'message',message_type:group?'group':'private',sub_type:group?'normal':'friend',...(group?{group_id:gid}:{}),message_id:321+i,user_id:uid,sender:{user_id:uid,nickname:'Tester',role:'member'},message,raw_message:group?'[CQ:at,qq='+bot+']'+text:text}
    for(let i=0;i<(id==='duplicate'?2:1);i++){record('input',ev);send(ev)}
    if(denied){
      await delay(3500)
@@ -127,16 +243,19 @@ async function scenario(send){
      verify(logs.includes(group?'忽略 group:'+gid+'（不在群白名单':'忽略 private:'+uid+'（不在私聊白名单'),'原版宿主明确拒绝非白名单输入')
      verify(main===0&&!sends,'观察窗内无该消息模型请求或发送')
    }else{
-     for(let i=0;i<90&&!output;i++)await delay(150)
+     for(let i=0;i<(bridge?1000:90)&&!output;i++)await delay(150)
      verify(output,'收到目标会话回复')
-     await delay(650)
-     verify(sends===1&&main===step,'主请求数匹配且只回复一次')
-     return finish()
+     if(bridge){
+       // v1.3.x: 4500 ms typing cap × 1.3 jitter × 1.5 mood. Drain before switching targets.
+       while(performance.now()-lastBubble<9500)await delay(150)
+       verify(sends>firstSend&&answers===firstAnswer+1&&main-before===step,'单轮只有一个最终回答，允许多气泡')
+       record('turnEnd',{tag,bubbles:sends-firstSend})
+     }else{
+       await delay(650)
+       verify(sends===i+1&&main-before===step,'主请求数匹配且只回复一次')
+     }
+     if(id!=='chain')return finish()
    }
- }
- await delay(350)
- verify(sends===0,'未向 QQ 发送消息')
- finish()
 }
 ws.on('connection',sock=>{
  const send=o=>sock.send(JSON.stringify(o))
@@ -155,13 +274,15 @@ ws.on('connection',sock=>{
    }
    if(action.startsWith('send_')){
      sends++
+     if(bridge){lastBubble=performance.now();watchdog.refresh()}
      verify(action===(group?'send_group_msg':'send_private_msg')&&+(group?params.group_id:params.user_id)===(group?gid:uid),'回复目标正确')
      if(id==='tone'){
        verify(speech===1&&params.message?.some(x=>x.type==='record'&&x.data.file.startsWith('base64://UklGR')),'模拟网关收到 WAV 语音')
        output=true
        return
      }
-     verify(params.message?.some(x=>x.data?.text==='OK-'+tag)&&step>0,'回复带本轮标识')
+     if(bridge&&!params.message?.some(x=>x.data?.text?.trim()))return
+     verify(params.message?.some(x=>bridge?x.data?.text?.trim():x.data?.text==='OK-'+tag)&&step>0,bridge?'聊天有可见回复':'回复带本轮标识')
      output=true
    }
  })
@@ -170,11 +291,25 @@ function response(body){
  const text=JSON.stringify(body.messages)
  const names=(body.tools??[]).map(t=>t.function.name)
  const result=body.messages.find(m=>m.role==='tool'&&m.tool_call_id===call)
+ if(id==='week'&&text.includes('这一轮你自己想做什么')){
+   verify(!names.length&&text.includes('胡思乱想'),'自主选择场景与候选正确')
+   personal++
+   // Keep deterministic activity counts but vary the preceding day's actual history.
+   verify(!/兴趣 [0-9]+[.][0-9]+/.test(text),'候选活动不展示兴趣分')
+   const pick=(personal-1)%6===0?'写小说':'胡思乱想'
+   if(!playback&&personal>1)verify(/写小说（上次玩是(?:24|48)小时前）/.test(text),'跨日小说历史已进入选择提示词')
+   verify(text.includes('- '+pick+'（'),'当日预设活动可用')
+   return {answer:'选择：'+pick}
+ }
  const personalTask=['写一篇第一人称私人日记','私下整理心情','【写小说，不是聊天】'].find(s=>text.includes(s))
  if(personalTask&&!text.includes(tag)){
    personal++
+   if(id==='interrupt'&&phase==='seed'&&personalTask.includes('小说')){
+     save('seed.json',{interrupted:true})
+     process.exit(77)
+   }
    verify(!names.length&&!/qq_send_message|qq_api_call|【你现在在 QQ 上】/.test(text),'独立任务不含工具或 QQ 聊天指令')
-   if(id==='badNovel')return {answer:'缺少标题'}
+   if(id==='badNovel'||(id==='recover'&&personal===1))return {answer:'缺少标题'}
    return {answer:personalTask.includes('日记')?marker+'\n计划：{"summary":"测试"}':personalTask.includes('小说')?'【短篇】《纸船》\n'+marker+'，终于到家了。':marker}
  }
  if(!text.includes(tag)&&!result)return {answer:'收到'}
@@ -192,10 +327,11 @@ function response(body){
    resultText=result.content
    console.log('result',String(resultText).slice(0,100))
    verify(id==='body'?/饥饿|精力|身体|水分/.test(resultText):
-     id==='privacy'?resultText==='今天已完成：发呆':
+     id==='chain'?resultText.includes(social?'发呆':'胡思乱想'):
+     id==='privacy'?resultText===recallPeriod+'已完成：发呆':
      isNovel?resultText.includes(marker):
      ['reflect','restart'].includes(id)?resultText.includes('胡思乱想'):
-     resultText==='今天没有可查的完成记录','实际工具结果符合场景')
+     resultText===recallPeriod+'没有可查的完成记录','实际工具结果符合场景')
    step++
    return {answer:'OK-'+tag}
  }
@@ -234,7 +370,33 @@ const http=createServer(async(req,res)=>{
  const body=JSON.parse(raw)
  record('request',body)
  console.log('model',req.url,body.tools?.length)
- const {tool,args,answer}=response(body)
+ const row=playback?.shift()
+ if(playback){
+   if(!row||row.hash!==signature(body))fail('Replay request structure changed')
+   if(!!row.interrupted!==(id==='interrupt'&&phase==='seed')||row.interrupted&&playback.length)fail('Replay interruption mismatch')
+ }
+ const expected=response(body) // run request assertions and advance scenario state
+ let reply=expected
+ if(bridge&&(expected.tool||expected.answer==='OK-'+tag)){
+   clearTimeout(watchdog)
+   const pending=once(process,'message')
+   process.send(body)
+   const [actual]=await pending
+   watchdog.refresh()
+   if(actual.intentOnly&&['off','disabled'].includes(id)){record('intentOnly',{executed:false});process.exit(78)}
+   if(actual.error)fail(actual.error)
+   if(!actual.tool)answers++
+   reply=actual
+   recallPeriod=({recent:"近七天",yesterday:"昨天"})[reply.args?.period]??"今天"
+   if(reply.tool&&(!['life_recall','real_life_status'].includes(reply.tool)||reply.tool!==expected.tool))fail('非预期工具')
+ }
+ if(row){
+   reply=row.reply
+   if(reply.tool!==expected.tool||reply.tool&&row.call!==call)fail('Replay tool mismatch')
+   if(typeof reply.answer==='string'&&/^OK-[0-9a-f-]{36}$/.test(reply.answer))reply.answer='OK-'+tag
+   record('replay',{hash:row.hash})
+ }
+ const {tool,args,answer}=reply
  const use=!!tool, json=JSON.stringify(args)
  res.writeHead(200,{'Content-Type':'text/event-stream'})
  const chunk=(delta,finish_reason=null)=>{
@@ -253,6 +415,7 @@ const http=createServer(async(req,res)=>{
 http.listen(0,'127.0.0.1');await once(http,'listening')
 const configFile=dataDir+'/config.json'
 const cfg=phase==='resume'?JSON.parse(read(configFile)):{setupDone:true,longTasks:id!=='full',ownerLevel:id==='social'?'social':'full',voice:{enabled:false,autoChance:0},stickers:{autoAppend:false,autoChance:0},allow:{private:['99000003'],groups:['99000005']},ext:{meanwhile:{native:id==='noMemory'?{ownEvents:false}:{},scenes:{long:id==='off'?0:id==='minimal'?1:2}}},enabled:true,botQQ:String(bot),ownerQQ:String(owner),gateway:'onebot',snowluma:{wsUrl:'ws://127.0.0.1:'+ws.address().port},workspaceDir:process.cwd(),dryRun:false,merge:{enabled:false},model:{provider:'testbench',model:'bench'},modules:{meanwhile:{enabled:id!=='disabled'}}}
+if(id==='week')Object.assign(cfg.ext.meanwhile,{dailyMax:1,wakeChance:100,autoLife:true})
 cfg.snowluma.wsUrl='ws://127.0.0.1:'+ws.address().port
 if(id==='tone'){
  cfg.voice.enabled=true
@@ -278,11 +441,3 @@ const ctx=await boot('bench',file,[],async c=>{
 })
 console.log('booted')
 }catch(e){console.error(e.startup?.messages?.slice(-3));fail(e.message)}
-
-
-
-
-
-
-
-

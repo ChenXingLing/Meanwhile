@@ -8,7 +8,7 @@ export async function preparePatches(runtime,suite,level){
  const source=path.resolve(runtime,'../host/package')
  const host=path.join(suite,'host')
  fs.cpSync(source,host,{recursive:true})
- const archive=path.resolve('../dist/meanwhile-extras-v1.0.0.zip')
+ const archive=path.resolve('../dist/meanwhile-extras-v1.0.1.zip')
  const available=['01a-rest.patch', '01b-topics.patch', '01c-tools.patch', '01d-bubbles.patch', '02-meanwhile-breeze.patch']
  const files=(typeof level==='string'?available.filter(n=>n.startsWith(level+'-')):available.slice(0,level===1?4:5)).map(n=>'patches/'+n)
  assert.ok(files.length)

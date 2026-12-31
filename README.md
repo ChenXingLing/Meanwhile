@@ -26,5 +26,6 @@
 - [市场标准版](modules/meanwhile/README.md)：从安装和首次设置开始，包含主要功能预览，多插件冲突排查建议，以及安全审查。
 - [增强补丁](extras/README.md)：试运行增强、作息与冷却、生活话题、工具策略、多气泡间隔、Breeze 语气。安装前可以按需选择补丁，查看适配版本、配置步骤和还原方法。
 - [机制联动图](modules/meanwhile/Mechanisms.md)：用总览和专题图串起作息、自主活动、情感关系与记忆，也可以用来查找功能入口和活动默认数值。
-- [兼容测试](AuraBot-TestBench/README.md)：记录市场标准版和可选宿主补丁在不同版本DSH及AuraBot宿主下的离线测试方法、核验结果与覆盖范围。
+- [兼容性与真实模型收发测试](AuraBot-TestBench/README.md) 覆盖双版本兼容、提示词回放、DeepSeek 实际请求与回复、只读工具联调和提示词实验。QQ 收发由本地网关模拟。
+- [更新记录](CHANGELOG.md) 按测试、发现和修复说明本次调整。
 - [开发构建](AGENTS.md)：说明如何更新维护[机制清单 JSON](docs/mechanisms.json)、生成和校验机制文档，以及构建和提交市场包。
