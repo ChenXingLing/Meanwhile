@@ -1,3 +1,4 @@
+import {panelRequest} from './panel-request.mjs'
 import assert from 'node:assert/strict'
 import {mkdtempSync,readFileSync,existsSync,renameSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -15,7 +16,7 @@ function hook(set,f){set.add(f);return ()=>set.delete(f)}
 let heartbeat,mood=50
 const api={log:{info(){},warn:console.warn},dataDir:()=>base,config:()=>config,settings:()=>settings,saveSettings:p=>Object.assign(settings,p),
   on(name,fn){if(!events.has(name))events.set(name,new Set());return hook(events.get(name),fn)},
-  route(path,f){routes[path]=f;return ()=>delete routes[path]},tool:f=>hook(tools,f),command(){},context(){},defineTool:t=>t,
+  route(path,f,o){routes[path]=panelRequest(path,f,o);return ()=>delete routes[path]},tool:f=>hook(tools,f),command(){},context(){},defineTool:t=>t,
   onDispose(){},every:(ms,f,label)=>{if(label==='生理模块心跳')heartbeat=f;return hook(timers,f)},later:(ms,f)=>hook(timers,f),core:{http:{body:x=>x},hub:{remountAll(){},chatLogOf(){return []}},personas:{list:()=>['a','b','c'].map(id=>({id}))}},
   use:name=>name==='mood'?{current:()=>mood,nudge:d=>{mood+=d}}:null}
 const change=id=>{config.persona.current=id;for(const f of [...events.get('config')])f(config)}
@@ -93,7 +94,7 @@ try{
   await ok(post('restore',undo))
   assert.equal(app.st().ideas[0].text,'edited')
   const register=api.route
-  api.route=(path,fn)=>{if(path==='/body/state'){api.route=register;throw Error('模拟挂载失败')}return register(path,fn)}
+  api.route=(path,fn,o)=>{if(path==='/body/state'){api.route=register;throw Error('模拟挂载失败')}return register(path,fn,o)}
   app.set({doneCount:8})
   const failed=await post('restore',baseline)
   assert.equal(failed.rolledBack,true)
@@ -119,11 +120,11 @@ try{
   assert.equal((await info()).paused,false)
   assert.equal(app.st().entries[0].text,'B')
   assert.equal(app.st().state.doneCount,0)
-  assert.notEqual(routes['/controls']().values.herMbti,'INTJ')
-  assert.equal(routes['/controls']().values.dailyMax,15)
+  assert.notEqual((await routes['/controls']()).values.herMbti,'INTJ')
+  assert.equal((await routes['/controls']()).values.dailyMax,15)
   assert.equal((await post('reset',{profileId:original.id})).ok,false)
   change('a')
-  assert.equal(routes['/controls']().values.herMbti,'INTJ')
+  assert.equal((await routes['/controls']()).values.herMbti,'INTJ')
   assert.equal(app.st().ideas[0].text,'edited')
   assert.equal(timers.size,n)
   await ok(post('copy',{target:'c'}))

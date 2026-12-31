@@ -2,7 +2,7 @@ import fs from 'node:fs'
 const load=name=>JSON.parse(fs.readFileSync(new URL(name,import.meta.url)))
 const names={...load('cases.json'),...Object.fromEntries(Object.entries(load('stories.json')).map(([k,v])=>[k,v.name])),policy:'工具策略补丁',tone:'动态语气补丁'}
 const notes={
- owner:['主人在私聊询问今天做了什么。','检查生活记录、工具规则和活动查询结果能否接成一轮回复。'],
+ owner:['主人在私聊询问今天做了什么。','模拟模式先检查面板访问限制和旧存档保护，再验证生活记录、工具规则和活动查询结果能否接成一轮回复。'],
  friend:['白名单好友私聊询问近况。','允许查询公开活动，隐藏主人关系、私密记录和阅读原文入口。'],
  group:['授权群的普通成员 @ 机器人。','检查群聊近况和投喂工具，排除主人专属规则及工具。'],
  off:['模块启用，但关闭当前长任务场景。','对照禁用组，检查生活工具和近况提示是否一起移除。'],

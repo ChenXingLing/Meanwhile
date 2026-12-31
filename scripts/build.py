@@ -83,7 +83,7 @@ def verify(base, extras, host):
             test_suite(root, host, True)
 
 
-def build(host=None):
+def build(host=None, *, check_only=False):
     run(ROOT/'scripts/docs.mjs')
     run(ROOT/'scripts/panel.mjs')
     base = files(CORE)
@@ -97,10 +97,12 @@ def build(host=None):
     digest = {name: hashlib.sha256(base[name]).hexdigest() for name in targets}
     extras['base.json'] = json.dumps(dict(version=VERSION, files=digest), indent=2).encode()
     verify(base, extras, host)
+    if check_only:
+        return
     OUT.mkdir(exist_ok=True)
     pack('meanwhile', base)
     pack('meanwhile-extras', extras)
 
 
 if __name__ == '__main__':
-    build(*sys.argv[1:])
+    build(*(arg for arg in sys.argv[1:] if arg != '--check-only'), check_only='--check-only' in sys.argv)

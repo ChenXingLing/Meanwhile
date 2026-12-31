@@ -18,6 +18,11 @@ if(bridge)args.shift()
 const next=args[0]==='--next'
 if(next)args.shift()
 const level=/^--patch=[12]$/.test(args[0])?Number(args.shift().at(-1)):0
+const sourceMode=args[0]==='--source'
+if(sourceMode){
+ if(level||bridge||args.includes('--replay'))throw Error('Source mode is for stock simulated tests only')
+ args.shift()
+}
 const name = next?'runtime-next':fs.readFileSync('.work/current','ascii').trim()
 if (!/^runtime-[\w-]+$/.test(name)) throw Error('Run python prepare.py')
 const runtime = path.resolve('.work', name, 'dsh')
@@ -27,8 +32,9 @@ const aura=version('../host/package')
 if(dsh!==(next?'0.4.0-rc.2':'0.3.0-rc.4')||aura!==(next?'1.3.5':'1.3.4'))throw Error('Unexpected runtime')
 const profile={dsh,aura,source:next?'npm':'app.asar',node:process.version}
 console.log(profile)
-const zip = '../dist/meanwhile-v1.0.1.zip'
-const sha256 = createHash('sha256').update(fs.readFileSync(zip)).digest('hex')
+const zip = '../dist/meanwhile-v1.0.2.zip'
+if(sourceMode)profile.sourceMode=true
+const sha256 = sourceMode?null:createHash('sha256').update(fs.readFileSync(zip)).digest('hex')
 fs.mkdirSync('reports',{recursive:true})
 const stories=JSON.parse(fs.readFileSync('stories.json'))
 const cases=JSON.parse(fs.readFileSync('cases.json'))
@@ -72,8 +78,11 @@ const env = {
   LOCALAPPDATA:home, TEST_KEY:'dummy', NODE_NO_WARNINGS:'1'
 }
 for (const key of ['SystemRoot','WINDIR','PATH','COMSPEC','PATHEXT']) env[key]=process.env[key]
-const unzip = spawnSync('tar',['xf',zip,'-C',target])
-if (unzip.status!==0) throw unzip.error ?? Error(unzip.stderr)
+if(sourceMode)fs.cpSync('../modules/meanwhile',target,{recursive:true})
+else{
+ const unzip = spawnSync('tar',['xf',zip,'-C',target])
+ if (unzip.status!==0) throw unzip.error ?? Error(unzip.stderr)
+}
 if(id==='policy'){
  const probe=path.join(data,'modules','bench-policy')
  fs.mkdirSync(probe)
@@ -121,7 +130,7 @@ fs.writeFileSync(path.join(suite,'report.md'),[
  '# Meanwhile '+(level===2?'01+02 补丁':level?'01 补丁':'市场版')+'自动验收 · '+total+'/'+results.length+' 通过','',
  ...(replay?['离线回放 · '+profile.replay.source+' · 录制包 '+baseline.sha256,'']:[]),
  'DSH '+dsh+' ('+profile.source+') 精简服务组合 · AuraBot '+aura+(bridge?' · 模拟 QQ，聊天经外部评估器，准备阶段使用剧本':' · 模拟 QQ 和模型'),'',
- '市场包 SHA-256 '+sha256,'',...(level?['增强包 SHA-256 '+profile.patches.extrasSha256,'','补丁应用、语法、倍率及逐文件还原均通过。','']:[]),
+ sourceMode?'源码副本 · 未打包':'市场包 SHA-256 '+sha256,'',...(level?['增强包 SHA-256 '+profile.patches.extrasSha256,'','补丁应用、语法、倍率及逐文件还原均通过。','']:[]),
  '| 用例 | 结果 | 工具数 | 证据 |','|---|---|---:|---|',
  ...results.map(r=>'| '+cases[r.id]+' | '+(r.intentOnly?'仅核验意图':r.pass?'通过':'失败')+' | '+(r.tools?.length||'—')+' | [事件]('+r.id+'/trace.jsonl) · [日志]('+r.id+'/console.log) |'),
  '', bridge?'聊天评估及费用以外部报告为准。':'拦截用例观察 3.5 秒。未验证桌面 UI、完整继承工具、真实模型或真实 QQ。'

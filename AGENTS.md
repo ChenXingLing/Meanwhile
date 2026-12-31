@@ -25,3 +25,10 @@ python scripts/build.py "$HOME\.dsh\profiles\desktop\node_modules\dsh-aurabot-qq
 构建会生成市场面板、计算增强包匹配清单，并在临时目录检查版本保护、安装与还原，随后输出两个 ZIP 到 `dist/`。请从生成的增强 ZIP 安装，源码中的 extras 目录没有构建生成的 base.json。
 
 向社区市场投稿时只复制 `modules/meanwhile/` 到官方仓库，按官方流程重新生成目录并校验打包。请勿提交 extras、宿主补丁或本地测试数据。版本变动时同步更新入口、模块清单和文档，重新构建匹配的增强包。
+## 每次更新与发布
+
+1. 同步修改模块入口、module.json、两份 README 和 TestBench 中引用的包版本（runner、patches、live 及使用说明）。更新 CHANGELOG，其他文档只保留最新适用结果。
+2. 按上文生成面板与机制文档。打包前可用 scripts/build.py --check-only 加隔离宿主目录做模块测试。在 AuraBot-TestBench 下用 Node 24 分别运行 node runner.mjs --source 和 node runner.mjs --next --source。按改动补测补丁或真实模型，付费测试先征得授权。
+3. 更新工作区的 Meanwhile-市场投稿说明.md，包含版本链接、权限、默认行为及测试范围。区分源码、发布包、模拟和真实模型结果。按用户要求确认文案后再发布。
+4. 个人仓库以同一提交发布 main、vX.Y.Z 标签和 GitHub Release，附同版本市场包、增强包。使用 GitHub 私密邮箱，排除本机配置、凭据、测试报告与临时文件。
+5. 市场仓库仅同步模块和生成的目录，按官方流程运行 catalog、check 与 pack。已有待审 PR 时更新原分支、标题、正文及简短评论。不要重复投稿或将个人增强包带入市场。

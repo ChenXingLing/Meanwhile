@@ -10,9 +10,13 @@
 | 模型能否用工具完成对话 | 同上追加 `--chain` | 16 个聊天场景，由隔离宿主执行预期只读工具，模型读取结果续答，模拟网关验收多气泡 |
 | 改提示词是否值得 | `--experiment week` 或 `--experiment novel` | 在旧版合成录制上比较条件，详见文末 |
 
-### v1.0.1 验收结果
+### v1.0.2 验收结果
 
-见[双版本与补丁测试表](../modules/meanwhile/README.md#versiontest)。原版宿主另做整批录制回放，逐条检查工具定义和响应顺序。五项补丁单装只做专项检查，试运行增强在独立模块测试中验证。
+见[双版本测试表](../modules/meanwhile/README.md#versiontest)。本轮在两版原生宿主中加载市场版源码副本，使用模拟模型和模拟 QQ 网关。试运行增强另做模块测试。
+
+**面板权限回归**　模拟用例 `owner` 在聊天前通过宿主实际注册的处理函数检查 21 项断言，覆盖本机读写、非回环来源、Host、跨站提交、请求方法、JSON 格式、声明长度和实际分块大小、旧面板写入及拒绝后的状态。请求在进程内构造，未部署真实反向代理。
+
+打包前可运行 `node runner.mjs --source` 和 `node runner.mjs --next --source`。末尾加 `owner` 只跑该用例。源码模式仅供原版宿主模拟，不能作为发布包摘要验证或付费联调输入。
 
 关闭场景和禁用模块时，允许模型选择当轮提供的聊天历史、聊天搜索或记忆查询，只核验意图，不执行原生工具，也不计为完整联调。询问书名允许直接答出《纸船》，逐字引用仍须查阅正文。仅在首次请求前出现宿主超时时自动重试一次。
 
@@ -102,7 +106,7 @@ node runner.mjs
 
 已准备的环境只需第二条。请按实际安装位置替换 app.asar 路径。
 
-默认执行全部用例，最多并行三个子进程。也可指定用例 ID，例如 `node runner.mjs owner group diary restart`，基础用例见 [cases.json](cases.json)，扩展剧本见 [stories.json](stories.json)。每轮读取 ../dist/meanwhile-v1.0.1.zip。子进程以新的 reports/batch-*/用例ID 为工作目录、用户目录和数据根目录。DSH 和 AuraBot 使用独立路径，不复制桌面配置。两个服务只监听 127.0.0.1 的随机端口，运行环境需允许回环连接。子进程限制 Node TCP 连接到这两个端口，不提供系统级沙箱。不可用于运行不受信任的扩展。
+默认执行全部用例，最多并行三个子进程。也可指定用例 ID，例如 `node runner.mjs owner group diary restart`，基础用例见 [cases.json](cases.json)，扩展剧本见 [stories.json](stories.json)。默认读取 ../dist/meanwhile-v1.0.2.zip。子进程以新的 reports/batch-*/用例ID 为工作目录、用户目录和数据根目录。DSH 和 AuraBot 使用独立路径，不复制桌面配置。两个服务只监听 127.0.0.1 的随机端口，运行环境需允许回环连接。子进程限制 Node TCP 连接到这两个端口，不提供系统级沙箱。不可用于运行不受信任的扩展。
 
 ## 新版与跨版本比较
 

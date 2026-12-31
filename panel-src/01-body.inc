@@ -139,7 +139,7 @@ return function RealLifePanel({ periodLocked, settings = {}, draftSettings, setS
 
   const load = async () => {
     try {
-      const r = await call('/state')
+      const r = await call('/state',{})
       if (r && r.state) setSnap(r.state)
     } catch (e) {
       // 静默容错，避免切页瞬态弹错
@@ -528,7 +528,7 @@ return function RealLifePanel({ periodLocked, settings = {}, draftSettings, setS
         ['replayMinSec','补发最短间隔','上一条发送完成后再随机等待，遇到拒绝或异常立即停止本批。',10,60,' 秒'],
         ['replayMaxSec','补发最长间隔','若小于最短间隔，按最短间隔执行。仅影响暂存外发队列。',20,60,' 秒']
       ].map(([key,label,hint,fallback,max,unit])=>h(Row,{key,label,hint},h(CfgNum,{value:curCfg[key],fallback,min:1,max,unit,onChange:v=>putCfg({[key]:v})}))),
-      toggle('awayReturnEnabled','暂离自然结束后主动续聊','默认开启。她自然结束暂离时，如果离开前刚聊过天，会顺着旧话题主动补一句；不占目的引擎每日次数。手动急召/叫停、被消息叫醒不触发；同一聊天有暂存消息待补发时本次跳过'),
+      toggle('awayReturnEnabled','暂离自然结束后主动续聊','此子项默认开启，需先允许生理事件主动私聊。她自然结束暂离时，如果离开前刚聊过天，会顺着旧话题主动补一句；不占目的引擎每日次数。手动急召/叫停、被消息叫醒不触发；同一聊天有暂存消息待补发时本次跳过'),
       toggle('awayReturnOwner','续聊对象：主人私聊','仅主人私聊（主人无需列入白名单）；启用上面的「主动续聊」后生效',curCfg.awayReturnOwner !== false),
       toggle('awayReturnWhitelist','续聊对象：私聊白名单好友','仅 AuraBot 私聊白名单（allow.private）里的好友；不含群聊。启用上面的「主动续聊」后生效',curCfg.awayReturnWhitelist !== false),
       numberRow('awayReturnWindowMin','续聊回看时长','暂离触发前回看多少分钟内的真实聊天流水；这段时间内同一聊天里双方至少各有一条消息才算有对话（默认 5 分钟）',5,1,60,' 分钟'),

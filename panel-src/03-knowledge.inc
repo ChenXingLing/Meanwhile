@@ -53,7 +53,7 @@ function KnowledgePanel({toast}){
     setMsg(r.text||r.message||(path.endsWith('/match')?r.items.map(x=>x.text+' · '+x.sim).join('\n')||'没有匹配观点':r.added!==undefined?'新增 '+r.added+' 条，合并 '+(r.merged||0)+' 条':r.merged?'已合并相似观点':'已完成'))
     if(body){if(path.endsWith('/add')){setText('');setTopic('')};await load()}
   })
-  const search=(label,path)=>btn(label,()=>q.trim()&&run(path+encodeURIComponent(q.trim())))
+  const search=(label,path)=>btn(label,()=>q.trim()&&run(path+encodeURIComponent(q.trim()),{}))
   const del=(path,body)=>btn('删除',()=>window.confirm('确定删除这条记录？')&&run(path,body))
   const list=(items,render)=>h('div',{style:{maxHeight:380,overflow:'auto'}},items.map(x=>h('div',{key:x.id||x.title,style:{...flex,borderBottom:'1px solid var(--ab-line)',paddingBottom:6}},...render(x))))
   if(!data||!config)return h('div',null,note(msg||'正在读取知识库…'),btn('刷新',()=>action(load)))

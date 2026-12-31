@@ -1,3 +1,4 @@
+import {panelRequest} from './panel-request.mjs'
 import {profilePath} from './lib/core/storage.mjs'
 import {readDocxText} from './lib/docx.mjs'
 import mod from './index.mjs'
@@ -29,7 +30,7 @@ const table=new Map(),routes={},mounted=new Map(),mounts=new Set(),chat={kind:'p
 const agent={id:'abc',ctx:{tools:{register(t){table.set(t.name,t);return ()=>table.delete(t.name)}},systemPrompt:{context(){return ()=>{}}}}}
 const hub={turnSendersAllOwner:()=>owner,remountAll(){for(const r of [...mounts]) mount(r.agent,r.chat,r.level);return mounts.size}}
 const hooksBody={},commands=[]
-const api={on:(k,f)=>hooksBody[k]=f,command:c=>commands.push(c),onDispose(){},defineTool,use:()=>({state:()=>({value:75})}),config:()=>({ownerQQ:'1',ownerLevel}),settings:()=>settings,saveSettings:p=>Object.assign(settings,p),log:{info(){},warn:console.warn},dataDir:(...p)=>join(dir,...p),later(){},context(fn){this.inject=fn},every(){},route:(k,f)=>routes[k]=f,tool:f=>build=f,core:{hub,http:{body:b=>b}}}
+const api={on:(k,f)=>hooksBody[k]=f,command:c=>commands.push(c),onDispose(){},defineTool,use:()=>({state:()=>({value:75})}),config:()=>({ownerQQ:'1',ownerLevel}),settings:()=>settings,saveSettings:p=>Object.assign(settings,p),log:{info(){},warn:console.warn},dataDir:(...p)=>join(dir,...p),later(){},context(fn){this.inject=fn},every(){},route:(k,f,o)=>routes[k]=panelRequest(k,f,o),tool:f=>build=f,core:{hub,http:{body:b=>b}}}
 const plugin=mod.setup(api)
 const env={mounted,mounts,log:console,assertActive(){},sessionKey:s=>s,buildTools:(...a)=>build(...a),hooks:{toolPolicy:p=>({...p,denyOwn})},toolDisposers:new Map(),unmount(r){r.offs.forEach(f=>f());mounted.delete('abc');mounts.delete(r)}}
 const mount=Function(...Object.keys(env),body+';return mount')(...Object.values(env))
@@ -345,7 +346,7 @@ assert.match(recall(life,'小说写到哪了'),/晚风/)
 assert.equal(recall(life,'帮我调试代码'),'')
 assert.equal(diary('今天。\n计划：{"wish":"写作","next":"novel"}').next,'novel')
 console.log('PASS fictional cast, continuation, ideas, recall, diary')
-const controls=routes['/controls']()
+const controls=await routes['/controls']()
 assert.ok(controls.list.every(f=>controls.values[f.key]!==undefined))
 assert.ok(Object.keys(controls.templates).every(key=>controls.labels[key]))
 assert.equal((await routes['/configure']({patch:{onDemandWarmAt:30}})).ok,false)

@@ -51,17 +51,21 @@ const watchdog=setTimeout(()=>fail('timeout '+step),30000)
 if(bridge)process.once('disconnect',()=>fail('评估器已断开'))
 
 // Invoke the registered AuraBot panel handlers in-process without opening a panel port.
-async function panel(path,body={},allowed=true){
+async function panelRequest(path,body,{method='POST',ip='127.0.0.1',headers={},chunks}={}){
+
  const url='/aurabot/api'+(path.startsWith('/persona')?'':'/ext/meanwhile')+path
- const req=Object.assign(Readable.from([Buffer.from(JSON.stringify(body))]),{
-   url,method:'POST',socket:{remoteAddress:'127.0.0.1'},headers:{
-     host:'127.0.0.1',origin:'http://127.0.0.1','sec-fetch-site':'same-origin','content-type':'application/json'
+ const req=Object.assign(Readable.from(chunks??[Buffer.from(JSON.stringify(body))]),{
+   url,method,socket:{remoteAddress:ip},headers:{
+     host:'127.0.0.1',origin:'http://127.0.0.1','sec-fetch-site':'same-origin','content-type':'application/json',...headers
    }
  })
  let response
  const res={setHeader(){},writeHead(){},end(v){response=String(v)}}
  await (routes.get(url)??routes.get('/aurabot/api'))(req,res)
- const value=JSON.parse(response)
+ return {status:res.statusCode,value:JSON.parse(response)}
+}
+async function panel(path,body={},allowed=true){
+ const {value}=await panelRequest(path,body)
  record('panel',{path,body,value})
  if(allowed&&value.ok!==true)throw Error(path+' '+response.slice(0,220))
  return value
@@ -100,7 +104,31 @@ async function diary(){
  const items=(await panel('/journal/read')).entries
  verify(items.length===1&&items[0].text.includes(marker),'日记正文落盘后可读')
 }
+async function checkPanel(){
+ // Synthetic requests enter the real host dispatcher. No HTTP port or remote client.
+ const expect=async(path,options,code,label)=>{
+   const {status,value}=await panelRequest(path,{},options)
+   verify(status===code&&value.ok===(code===200),label+' '+path+' HTTP '+status)
+   return value
+ }
+ const before=await expect('/state',{method:'GET'},200,'本机读取')
+ for(const path of ['/state','/profiles','/body/state','/knowledge','/inspect','/enabled'])
+   await expect(path,{ip:'192.0.2.1',method:'GET'},403,'拒绝远程面板')
+ await expect('/controls',{method:'GET',headers:{host:'invalid.example'}},403,'拒绝未授权 Host')
+ await expect('/enabled',{headers:{'sec-fetch-site':'cross-site'}},403,'拒绝跨站提交')
+ for(const path of ['/enabled','/body/feed','/body/state','/journal/write','/knowledge/opinions/derive'])
+   await expect(path,{method:'GET'},405,'拒绝 GET 操作')
+ await expect('/profiles',{method:'PUT'},405,'拒绝其他方法')
+ await expect('/enabled',{chunks:['{']},400,'拒绝损坏 JSON')
+ await expect('/profiles',{headers:{'content-length':'1048577'}},413,'拒绝超长声明')
+ await expect('/enabled',{chunks:[Buffer.alloc(1048576),Buffer.from('x')]},413,'拒绝超长分块')
+ const stale=await panel('/enabled',{_profile:'wrong',on:false},false)
+ verify(stale.ok===false&&stale.message.includes('切换'),'拒绝旧面板写入')
+ const after=await expect('/state',{},200,'合法 POST')
+ verify(before.profileId===after.profileId&&before.enabled===after.enabled,'拒绝后存档和开关未改变')
+}
 async function scenario(send){
+ if(id==='owner'&&!bridge)await checkPanel()
  if(id==='interrupt'){
    await panel('/pool/run',{id:'novel'})
    verify(phase==='resume'&&personal===1&&!sends,'中断后可重试')
