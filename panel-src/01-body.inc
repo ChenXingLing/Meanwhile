@@ -477,6 +477,8 @@ return function RealLifePanel({ periodLocked, settings = {}, draftSettings, setS
     h(
       Card,
       {title:'生活模式与聊天防打扰规则',desc:'控制她平时如何自理、是否在群聊生效、跟主人聊天时如何暂缓离开，以及急事连发几条强制秒回。',},
+      h(Row,{label:'投喂称呼关键词',hint:'群聊和白名单私聊自动识别当前人格卡名称。其他称呼用 / 分隔，留空可取消额外称呼。关键词只用于触发 AI 自动判断，不会直接触发投喂。'},
+        h('input',{type:'text',className:'ab-input',maxLength:256,value:curCfg.feedAliases??'',placeholder:'大肥鱼/肥鱼/小鲸鱼/鲸鱼/鱼鱼',onChange:e=>putCfg({feedAliases:e.target.value})})),
       toggle('groupEnabled','在群聊中也启用','暂离和睡眠时群聊静默，群内 @ 不唤醒。群聊场景关闭时仍同步作息，但不注入上下文和工具。'),
       curCfg.groupEnabled&&toggle('groupRead','群聊现场阅读','仅清醒时开放已登录且在生活活动中启用的平台。选一篇读正文并返回摘要，不消耗自主生活额度。'),
       curCfg.groupEnabled&&curCfg.groupRead&&Object.entries({tieba:'贴吧',zhihu:'知乎',xhs:'小红书'}).map(([site,name])=>h(Row,{key:'groupRead_'+site,label:'群聊 · '+name},h(Switch,{on:!!curCfg['groupRead_'+site],onChange:v=>putCfg({['groupRead_'+site]:v})}))),

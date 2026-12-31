@@ -11,7 +11,7 @@
       if(!r?.ok)throw Error(r?.message||'画室读取失败')
       if(r.work){setPiece(r.work);setArtMsg('');return}
       setArt(r);setPiece(null)
-      setArtMsg(r.connection?(r.connection.installed?'本机文件就绪':'请检查 MEANWHILE_DRAW_DIR')+' · '+(r.connection.online?r.connection.idle?'已连接，队列空闲':'已连接，队列忙':'ComfyUI 未运行'):r.message||'')
+      setArtMsg(r.connection?(r.connection.installed?'本机文件就绪':r.settings.modelDir?'请检查已保存的生图根目录':'未设置生图根目录')+' · '+(r.connection.online?r.connection.idle?'已连接，队列空闲':'已连接，队列忙':'ComfyUI 未运行'):r.message||'')
     }catch(e){setArtMsg(e.message)}finally{setBusy(false)}
   }
   useEffect(()=>{if(tab==='创作')studioCall()},[tab])
@@ -41,7 +41,7 @@
         }})),
         w.src&&h('img',{src:w.src,alt:w.title,style:{display:'block',maxWidth:'100%',maxHeight:640,margin:'12px auto'}}),
         h('p',{style:{whiteSpace:'pre-wrap',lineHeight:1.8}},w.text),
-        w.image&&h('details',null,h('summary',null,w.type+' · 自查 '+w.check+' · 出图 '+w.attempt+' 次'),note((w.engine||'Krea2')+(w.self==null?'':w.self?' · 机器人出镜':' · 未标记本人出镜')),note(w.prompt),w.engine!=='AuraBot'&&note('种子 '+w.seed+' · '+w.params.size+' · '+w.params.steps+' 步 · CFG '+w.params.cfg),w.params.loras&&h('pre',{style:{whiteSpace:'pre-wrap'}},w.params.loras)),
+        w.image&&h('details',null,h('summary',null,w.type+' · 自查 '+w.check+' · 出图 '+w.attempt+' 次'),note((w.engine||'Krea2')+(w.self==null?'':w.self?' · TA 出镜':' · 未标记本人出镜')),note(w.prompt),w.engine!=='AuraBot'&&note('种子 '+w.seed+' · '+w.params.size+' · '+w.params.steps+' 步 · CFG '+w.params.cfg),w.params.loras&&h('pre',{style:{whiteSpace:'pre-wrap'}},w.params.loras)),
         w.book&&!w.withImage&&btn('为这篇补画插图',()=>studioCall({action:'illustrate',id:w.id})),
         field('展示标题',inputBox({value:w.title,maxLength:60,onChange:e=>change('title',e.target.value)})),
         flag('作品已完成',w.done,v=>change('done',v)),
@@ -63,7 +63,7 @@
       setting('groups','允许的群号','多个群号用逗号隔开，留空关闭。须在宿主白名单和开放场景内。未逐件授权时只可主动提及写作或画画，不带标题、正文和图片。同人仍限唯一共同来源群。',true),
       setting('space','QQ 空间总开关','默认关闭。允许自主分享后可自动发帖。须开启宿主空间日记，沿用宿主可见范围。长篇按章连载，微小说一次发完。每次只发下一篇已完成且获准的正文和本篇配图。新写的每章自动标为完成，无需等全书完结。'),
       setting('dailySpace','每日找点东西发空间','每天最多一次模型选题，可以不发。候选包括心情、近 7 天新记录的读帖感想、梦境及对应配图、获准的画作和小说下一篇。不直接发布私人日记。与宿主空间日记各自排程。'),
-      setting('dailyLife','纯日常分享','默认开启。当天有适合公开的已完成活动时，加入每日空间候选。机器人可选最多三件事，只用固定短语拼成文字，不带配图、原文或人物。不会额外发一条。'),
+      setting('dailyLife','纯日常分享','默认开启。当天有适合公开的已完成活动时，加入每日空间候选。TA 可选最多三件事，只用固定短语拼成文字，不带配图、原文或人物。不会额外发一条。'),
       setting('spaceHour','每日选题起始小时','0～23，默认 20 点。睡眠、暂离或冷却时顺延到当天可用时段，跨日不补发。'),
       note(art.spaceStatus||'尚无每日选题记录'),
       setting('spaceOriginal','允许已完成原创发表到 QQ 空间','包括独立绘画和已完成的原创篇章。关闭后仅允许单独授权的已完成原创。'),
@@ -85,22 +85,24 @@
         setting('selfCheck','视觉自查','默认开启。会把生成的完整图片交给宿主配置的视觉模型（可能在远端），重画后再检查一次，可能产生费用。明确 FAIL 且请求额度充足时用当前引擎重画一次，原生接口可能再次计费。未确认或仍失败只保存在本地。')):
       block('生图引擎',
         setting('localKrea','本地 Krea2 总开关','默认关闭。关闭并保存后，画室新任务全部使用 AuraBot 原生生图配置，画面提示词可能发给外部服务并计费。两种引擎失败均不跨引擎重试。'),
-        note('以下配方仅用于本地 Krea2 · 127.0.0.1:8188。自动启动需设置环境变量 MEANWHILE_DRAW_DIR 指向包含 venv 和 ComfyUI 的目录。连接检查不会启动服务。'),
+        setting('modelDir','生图根目录','填写包含 venv 和 ComfyUI 的可信本机绝对路径，保存后生效。仅连接已运行的 127.0.0.1:8188 服务可留空。检查连接使用已保存的路径，不启动服务。'),
         setting('autoStart','按需启动','服务未开启时使用本地 venv 启动，只监听本机。'),
         setting('keepRunning','画完保留进程','关闭时只退出自己启动且队列空闲的进程，释放显存。'),
         field('画布尺寸',select(o.size,{'832x1216':'竖幅 832 × 1216','1216x832':'横幅 1216 × 832','1024x1024':'方形 1024 × 1024'},v=>set('size',v))),
         ...['krea2Unet','krea2Clip','krea2Vae','krea2Sampler','krea2Scheduler'].map((k,i)=>setting(k,['底模','文本编码器','VAE','采样器','调度器'][i],'使用 ComfyUI 中已安装的名称。')),
         setting('krea2Steps','采样步数','1～40，默认 8。'),setting('krea2Cfg','CFG','0.1～15，默认 1。'),
         setting('styleFix','画风前缀','附加到每次正向提示词。',true),setting('krea2Negative','负向提示词','需要避免的内容，可留空。',true),
-        setting('loraList','LoRA 链','每行一个相对模型名:强度，# 开头的行忽略。行首加 @self 和空格的 LoRA 只在构思明确机器人本人出镜时加载。',true),
-        btn('检查本地连接',()=>studioCall({action:'status'})),area(sketch,setSketch,900,3),note('试画按已保存引擎执行，可能计费，不自动分享。直接使用填写的描述，画机器人本人时加上 <self>1</self>，默认不加载角色 LoRA。'),
+        setting('loraList','LoRA 链','每行一个相对模型名:强度，# 开头的行忽略。行首加 @self 和空格的 LoRA 只在构思中明确标注 TA 出镜时加载。',true),
+        note('idle-paint 的大肥鱼角色权重仅供选用。DSH 自动下载失败时可手动下载，按实际路径另加一行，例如 @self Krea2/deepseek_whale_girl_outfits_krea2_character_r32_clean.safetensors:0.6'),
+        h('a',{href:'https://civarchive.com/models/2697171?modelVersionId=3370723',target:'_blank',rel:'noopener noreferrer'},'下载大肥鱼角色 LoRA ↗'),
+        btn('检查本地连接',()=>studioCall({action:'status'})),area(sketch,setSketch,900,3),note('试画按已保存引擎执行，可能计费，不自动分享。直接使用填写的描述，画 TA 时加上 <self>1</self>，默认不加载角色 LoRA。'),
         btn('按已保存引擎试画',()=>studioCall({action:'draw',prompt:sketch})))
     return h('div',null,tabs,note('今日成功 '+art.count+'/'+o.limit+' · 生图请求 '+art.requests+'/'+o.requestLimit+' · '+(art.job?'进行中 · '+art.job:art.error||art.last||'空闲')),note(artMsg),content,
       !['小说','作品库'].includes(artTab)&&btn('保存画室与分享设置',()=>studioCall({action:'settings',patch:o}),true))
   }
 
   const novelPage=()=>block('当前作品',
-      note('机器人每次自己选篇幅。长篇按起承转合写四章，前三章待续，第四章完结。短篇一次写完，不打断长篇。'),
+      note('TA 每次自己选篇幅。长篇按起承转合写四章，前三章待续，第四章完结。短篇一次写完，不打断长篇。'),
       note(state.novel.chapters?'长篇《'+state.novel.longTitle+'》 · '+state.novel.chapters+'/4 章 · '+(state.novel.chapters===4?'完结':'待续'):'长篇未动笔'),
       note(state.novel.parts?'最近短篇《'+state.novel.title+'》':'暂无短篇'),
     h('div',{style:{marginTop:10}},'灵感池 '+j.ideas+' 条 · '+(j.cast.length?'同人角色 '+j.cast.join('、'):'暂无同人角色'),

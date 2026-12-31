@@ -46,7 +46,7 @@ const settings={enabled:true}
 const api={config:()=>config,core:{http:{body:b=>b}},onDispose:f=>dispose=f,route:(path,f)=>route=f,
   saveSettings:v=>Object.assign(settings,v),use:k=>k==='voice'?{}:null}
 const fixture=mkdtempSync(join(tmpdir(),'meanwhile-voice-'))
-process.env.MEANWHILE_VOICE_DIR=fixture
+
 const {createBreeze}=await import('./lib/breeze.mjs')
 mkdirSync(join(fixture,'refs'))
 writeFileSync(join(fixture,'refs','sample.wav'),Buffer.concat([Buffer.from('RIFF0000WAVE'),Buffer.alloc(128)]))
@@ -61,7 +61,7 @@ global.fetch=async(url,opts)=>{
 try{
   assert.equal(service.active(),false)
   const o=(await route({})).settings
-  o.enabled=true;o.record=true
+  o.modelDir=fixture;o.enabled=true;o.record=true
   o.cpp.voiceId='local1'
   o.torch.instruction='自然';o.torch.ref='sample.wav';o.torch.transcript='测试'
   assert((await call('save',o)).ok)

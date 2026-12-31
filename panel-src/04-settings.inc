@@ -144,7 +144,7 @@ return function Panel({ toast }) {
         entry.opinion&&note((entry.opinionSaved?'已写入或合并观点 · ':'未写入观点库 · ')+entry.opinion),
         entry.material&&h('details',null,h('summary',null,'实际提交的阅读材料'),plain(entry.material)),
         entry.text?block(entry.source==='自主生活'?'用于回味的阅读材料':entry.source==='面板玩一次'?'手动执行结果（面板）':'返回给聊天工具的内容',plain(entry.text)):entry.summary||entry.error?null:note(entry.source==='面板试读'?'仅试读，没有发送给模型。':'尚未使用或本次活动中断。'),
-        entry.reflection&&block('机器人的感想',plain(entry.reflection)),
+        entry.reflection&&block('TA 的感想',plain(entry.reflection)),
         btn('删除这次记录',()=>{if(window.confirm('仅删除本次阅读记录，保留标题缓存、灵感、观点与会话。'))loadReadLog(log.page,entry.id)}))))
   }
   const [config,setConfig]=useState(null)

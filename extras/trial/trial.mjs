@@ -75,9 +75,9 @@ export function trial(api,cfg){
       if(b.action==='send'){
         const text=String(b.text||'').trim(),self=String(hub.selfId||c.botQQ||'')
         const sender=group?String(b.sender||c.ownerQQ):target
-        if(!qq(sender)||sender===self)throw Error('请填写有效的发送者 QQ，不能是机器人自己')
+        if(!qq(sender)||sender===self)throw Error('请填写有效的发送者 QQ，不能是 TA 自己')
         if(!text||text.length>2000||/^[／/]/.test(text))throw Error('请输入 1～2000 字普通消息，不支持斜杠命令')
-        if(group&&b.at&&!qq(self))throw Error('请先配置机器人 QQ 或连接网关')
+        if(group&&b.at&&!qq(self))throw Error('请先配置 TA 的 QQ 或连接网关')
         if(posting||Date.now()-last<900||hub.turnRunning?.(id))throw Error('当前仍在处理，请稍后再发')
         const owner=sender===String(c.ownerQQ)
         const nickname=owner?c.ownerName||'主人':String(b.nickname||'').trim().slice(0,30)||sender
@@ -88,7 +88,7 @@ export function trial(api,cfg){
         if(rooms.size>4)rooms.delete(rooms.keys().next().value)
         last=Date.now();posting=true;r.until=last+300000
         r.input={text,at:last}
-        push(r,{from:nickname,parts:[{text:(message.length>1?'@机器人 ':'')+text}]})
+        push(r,{from:nickname,parts:[{text:(message.length>1?'@TA ':'')+text}]})
         try{
           await hub.onMessage({post_type:'message',message_type:kind,sub_type:group?'normal':'friend',
             user_id:sender,group_id:group?target:undefined,message_id:'trial-'+randomUUID(),

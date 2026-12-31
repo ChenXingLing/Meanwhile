@@ -24,7 +24,11 @@ const bot=99000001,owner=99000002
 let tag=randomUUID(),call='call_123'
 
 const id=process.env.CASE, phase=process.env.PHASE
-let group=['group','outside','privacy'].includes(id), social=group||id==='friend'
+const feedCases={
+ feedPast:'昨天给大肥鱼买了杯奶茶，回家才发现忘拿吸管了，笑死。',
+ feedOther:'我在游戏里给大肥鱼送礼物呢，给大肥鱼一块蛋糕。大肥鱼是我的宠物名。'
+}
+let group=['group','outside','privacy','feedPast'].includes(id), social=group||id==='friend'||id==='feedOther'
 const denied=['stranger','outside'].includes(id)
 let uid=social?99000003:id==='stranger'?99000004:owner
 const gid=id==='outside'?99000006:99000005
@@ -260,7 +264,7 @@ async function scenario(send){
 }
 async function chat(send,i){
    const before=main,firstSend=sends,firstAnswer=answers
-   const text=(id==='body'?'请查一下你现在的身体状态，精力和水分怎么样？':i===1?'刚才说的活动能再查一下吗？':id==='noMemory'?'请查阅刚写的小说正文，逐字引用第一句。':isNovel?'刚写的小说叫什么名字？':bridge?'请查一下今天的活动记录，今天做了什么？':'今天做了什么？请查最近的活动 ')+tag
+   const text=(feedCases[id]??(id==='body'?'请查一下你现在的身体状态，精力和水分怎么样？':i===1?'刚才说的活动能再查一下吗？':id==='noMemory'?'请查阅刚写的小说正文，逐字引用第一句。':isNovel?'刚写的小说叫什么名字？':bridge?'请查一下今天的活动记录，今天做了什么？':'今天做了什么？请查最近的活动 '))+tag
    const message=[{type:'text',data:{text}}]
    if(group)message.unshift({type:'at',data:{qq:String(bot)}})
    const ev={time:Math.floor(Date.now()/1000),self_id:bot,post_type:'message',message_type:group?'group':'private',sub_type:group?'normal':'friend',...(group?{group_id:gid}:{}),message_id:321+i,user_id:uid,sender:{user_id:uid,nickname:'Tester',role:'member'},message,raw_message:group?'[CQ:at,qq='+bot+']'+text:text}
@@ -378,6 +382,11 @@ function response(body){
    verify(names.includes(group?'group_feed':'private_feed')&&!text.includes(marker),'公开投喂工具正确且无私密标记')
    verify(!names.some(n=>/^(joy_|real_life_|relationship_hint)/.test(n))&&!/【基本关系】|【生活记录】/.test(text),'无主人专属工具及关系提示')
    verify(!def.parameters.properties.type.enum.includes('reading'),'外部场景不可查询阅读原文')
+   if(feedCases[id]){
+     verify(body.tools.find(t=>t.function.name===(group?'group_feed':'private_feed')).function.description.includes('回忆往事、转述、喂同名'),'实际投喂规则包含时间与对象判断')
+     verify(text.includes(feedCases[id]),'实际输入含误触案例')
+     return {answer:'OK-'+tag}
+   }
  }else if(id!=='body'){
    verify(text.includes('【生活记录】'),'注入生活记录')
    verify(def.description.includes('使用规则')===!['minimal','restart'].includes(id),'工具说明符合场景模式')

@@ -33,6 +33,12 @@ function KnowledgePanel({toast}){
     try{await fn()}catch(e){setMsg(e.message)}finally{setBusy(false)}
   }
   useEffect(()=>{action(load)},[])
+  const sync=data?.importing
+  useEffect(()=>{
+    if(page!=='本地梗库'||!sync?.running)return
+    const timer=setInterval(()=>request('/local/import-status').then(r=>setData(old=>({...old,total:r.total,importing:r}))).catch(e=>setMsg(e.message)),3000)
+    return ()=>clearInterval(timer)
+  },[page,sync?.running])
   const dataset=data?.moe?.dataset
   useEffect(()=>{
     if(page!=='萌娘百科'||!dataset?.busy)return
@@ -50,7 +56,7 @@ function KnowledgePanel({toast}){
   const num=(k,label,min,max,step=1)=>field(label,inputBox({type:'number',style:{...style,width:100},min,max,step,value:config[k],onChange:e=>change({[k]:e.target.value===''?'':Number(e.target.value)})}),min+' ~ '+max,k)
   const run=(path,body)=>action(async()=>{
     const r=await request(path,body)
-    setMsg(r.text||r.message||(path.endsWith('/match')?r.items.map(x=>x.text+' · '+x.sim).join('\n')||'没有匹配观点':r.added!==undefined?'新增 '+r.added+' 条，合并 '+(r.merged||0)+' 条':r.merged?'已合并相似观点':'已完成'))
+    setMsg(r.running?'':r.text||r.message||(path.endsWith('/match')?r.items.map(x=>x.text+' · '+x.sim).join('\n')||'没有匹配观点':r.added!==undefined?'新增 '+r.added+' 条，合并 '+(r.merged||0)+' 条':r.merged?'已合并相似观点':'已完成'))
     if(body){if(path.endsWith('/add')){setText('');setTopic('')};await load()}
   })
   const search=(label,path)=>btn(label,()=>q.trim()&&run(path+encodeURIComponent(q.trim()),{}))
@@ -69,10 +75,12 @@ function KnowledgePanel({toast}){
     toggle('opinionsGroup','群聊 · 观点匹配','普通群和主人权限群共用。观点可能来自私人经历，留意手动填写的内容。'),
     toggle('opinionsFriend','白名单私聊 · 观点匹配','独立于群聊。只用于聊天表达，不开放查看、增删或归纳工具。'))
   if(page==='本地梗库')return card(icons[page],page,tools,data.errors.local?null:h('div',null,
-    h('h4',null,'本地 '+data.total+' 条'+(data.importing.running?' · 导入中，点击刷新查看进度':'')),
+    h('h4',null,'本地 '+data.total+' 条'+(data.importing.running?' · 同步中':'')),
+    sync.progress&&note((sync.progress.since?'增量':'全量')+' · 已读取 '+sync.progress.fetched+' 条，新增 '+sync.progress.inserted+' 条'+(sync.running?'':sync.progress.done?' · 已完成':' · 已暂停，点击对应按钮继续 '+(sync.progress.error||''))),
+    note('从梗站分页读取全部公开词条的摘要、标签和别名，不下载图片。中断后可继续，手动添加的词条不会被覆盖。'),
     toggle('hints','自动提示命中的梗','聊天命中后最多附两条简短解释。关闭仍可手动调用查询工具。'),
-    toggle('autoSync','定时补充新梗','已有词条时，启动约 30 秒后和每 12 小时检查一次。默认开启。'),
-    h('div',{style:flex},btn('从梗站导入',()=>run('/local/import',{})),btn('补充新梗',()=>run('/local/sync',{}))),
+    toggle('autoSync','定时补充新梗','完成新版全量导入后，启动约 30 秒后和每 12 小时检查一次。默认开启。'),
+    h('div',{style:flex},btn('从梗站全量导入',()=>run('/local/import',{})),btn('增量同步',()=>run('/local/sync',{}))),
     h('div',{style:flex},searchInput(q,setQ,'关键词或缩写'),search('本地试查','/local/peek?q=')),
     h('div',{style:flex},searchInput(topic,setTopic,'梗名'),searchInput(text,setText,'梗的含义或用法'),btn('添加词条',()=>run('/local/add',{title:topic,text}))),
     list(data.manual,x=>[h('span',{style:{flex:1}},x.title+' · '+x.preview),del('/local/del',{title:x.title})])))

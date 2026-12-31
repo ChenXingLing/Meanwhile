@@ -30,11 +30,11 @@ if(!Object.hasOwn(PRICING.models,o.model))throw Error('未知模型')
 const rates=getModelPricing(o.model)
 const dir=positionals[0]??fs.readdirSync('reports').filter(n=>/^batch-[\w-]+$/.test(n)&&fs.existsSync('reports/'+n+'/results.json'))
  .map(n=>'reports/'+n).sort((a,b)=>fs.statSync(b+'/results.json').mtimeMs-fs.statSync(a+'/results.json').mtimeMs)
- .find(d=>{const r=JSON.parse(fs.readFileSync(d+'/results.json'));return !r.profile.sourceMode&&!r.profile.bridge&&!r.profile.patches&&r.results.length===28&&r.results.every(x=>x.pass)})
+ .find(d=>{const r=JSON.parse(fs.readFileSync(d+'/results.json'));return !r.profile.sourceMode&&!r.profile.bridge&&!r.profile.patches&&r.results.length===30&&r.results.every(x=>x.pass)})
 if(!dir)throw Error('请指定成功的 Mock 批次目录')
 const base=JSON.parse(fs.readFileSync(dir+'/results.json'))
 if(base.profile.sourceMode||base.profile.bridge||base.profile.patches||!['1.3.4','1.3.5'].includes(base.profile.aura))throw Error('仅接受原版宿主 Mock 批次')
-if(o.chain&&base.sha256!==createHash('sha256').update(fs.readFileSync('../dist/meanwhile-v1.0.2.zip')).digest('hex'))throw Error('市场包已变，请重新录制')
+if(o.chain&&base.sha256!==createHash('sha256').update(fs.readFileSync('../dist/meanwhile-v1.0.3.zip')).digest('hex'))throw Error('市场包已变，请重新录制')
 const ids=[...new Set(o.case?.flatMap(s=>s.split(','))??base.results.map(r=>r.id))]
 const plan=[],skipped=[]
 for(const id of ids){

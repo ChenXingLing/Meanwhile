@@ -32,7 +32,7 @@ const aura=version('../host/package')
 if(dsh!==(next?'0.4.0-rc.2':'0.3.0-rc.4')||aura!==(next?'1.3.5':'1.3.4'))throw Error('Unexpected runtime')
 const profile={dsh,aura,source:next?'npm':'app.asar',node:process.version}
 console.log(profile)
-const zip = '../dist/meanwhile-v1.0.2.zip'
+const zip = '../dist/meanwhile-v1.0.3.zip'
 if(sourceMode)profile.sourceMode=true
 const sha256 = sourceMode?null:createHash('sha256').update(fs.readFileSync(zip)).digest('hex')
 fs.mkdirSync('reports',{recursive:true})
